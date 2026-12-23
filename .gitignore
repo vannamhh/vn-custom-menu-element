@@ -1,0 +1,19 @@
+# SiteGround Optimizer tự sinh file minify cạnh file gốc (tên theo handle)
+assets/css/*.min.css
+assets/js/*.min.js
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editors / IDE
+.idea/
+.vscode/
+*.swp
+*~
+
+# Dependencies & tooling
+node_modules/
+vendor/
+.phpcs-cache
+*.log

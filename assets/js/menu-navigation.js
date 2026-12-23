@@ -1,383 +1,297 @@
 /**
  * VN Custom Menu Navigation
- * Handles horizontal scrolling for menu with navigation buttons
+ * - Horizontal scrolling cho menu có nút điều hướng
+ * - Accordion submenu bằng click + DOM portal cho submenu cấp 2
  *
  * @package VN_Custom_Menu_Element
  * @author VN
- * @version 1.0.0
+ * @version 2.3.0
  */
 
 (function () {
   "use strict";
 
-  /**
-   * Initialize menu navigation
-   */
-  function initMenuNavigation() {
-    // Tìm tất cả các menu có navigation buttons
-    const menuWrappers = document.querySelectorAll(".vn-custom-menu-wrapper");
-
-    if (!menuWrappers.length) {
-      return;
+  function onReady(fn) {
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", fn);
+    } else {
+      fn();
     }
+  }
 
-    menuWrappers.forEach(function (wrapper) {
+  // ============================================
+  // Horizontal scroll navigation
+  // ============================================
+  function initMenuNavigation() {
+    document.querySelectorAll(".vn-custom-menu-wrapper").forEach(function (wrapper) {
       const viewport = wrapper.querySelector(".vn-menu-viewport");
       const prevBtn = wrapper.querySelector(".vn-prev");
       const nextBtn = wrapper.querySelector(".vn-next");
 
-      // Kiểm tra có đầy đủ elements không
       if (!viewport || !prevBtn || !nextBtn) {
         return;
       }
 
-      // Scroll menu function
       function scrollMenu(direction) {
         const firstItem = viewport.querySelector("li");
-        if (!firstItem) {
+        const list = viewport.querySelector(".vn-menu-list");
+        if (!firstItem || !list) {
           return;
         }
 
-        // Lấy chiều rộng item + gap/margin
-        const itemWidth = firstItem.offsetWidth;
-        const computedStyle = window.getComputedStyle(
-          viewport.querySelector(".vn-menu-list"),
-        );
-        const gap = parseInt(computedStyle.gap) || 0;
-        const scrollAmount = itemWidth + gap;
-
-        const scrollLeft = direction === "next" ? scrollAmount : -scrollAmount;
+        // Chiều rộng item + gap.
+        const gap = parseInt(window.getComputedStyle(list).gap, 10) || 0;
+        const scrollAmount = firstItem.offsetWidth + gap;
 
         viewport.scrollBy({
-          left: scrollLeft,
+          left: direction === "next" ? scrollAmount : -scrollAmount,
           behavior: "smooth",
         });
       }
 
-      // Update button states
       function updateButtonStates() {
         const isAtStart = viewport.scrollLeft <= 0;
-        const isAtEnd =
-          viewport.scrollLeft + viewport.clientWidth >=
-          viewport.scrollWidth - 1;
+        const isAtEnd = viewport.scrollLeft + viewport.clientWidth >= viewport.scrollWidth - 1;
 
         prevBtn.disabled = isAtStart;
         nextBtn.disabled = isAtEnd;
-
-        // Add visual classes
         prevBtn.classList.toggle("disabled", isAtStart);
         nextBtn.classList.toggle("disabled", isAtEnd);
       }
 
-      // Check if scrolling is needed
       function checkScrollNeeded() {
-        const needsScroll = viewport.scrollWidth > viewport.clientWidth;
+        const display = viewport.scrollWidth > viewport.clientWidth ? "" : "none";
 
-        if (!needsScroll) {
-          prevBtn.style.display = "none";
-          nextBtn.style.display = "none";
-        } else {
-          prevBtn.style.display = "";
-          nextBtn.style.display = "";
-          updateButtonStates();
-        }
+        prevBtn.style.display = display;
+        nextBtn.style.display = display;
+        updateButtonStates();
       }
 
-      // Event listeners
       prevBtn.addEventListener("click", function () {
         scrollMenu("prev");
       });
-
       nextBtn.addEventListener("click", function () {
         scrollMenu("next");
       });
 
-      viewport.addEventListener("scroll", updateButtonStates);
+      viewport.addEventListener("scroll", updateButtonStates, { passive: true });
+      window.addEventListener("resize", checkScrollNeeded, { passive: true });
 
-      // Check on load and resize
       checkScrollNeeded();
-      window.addEventListener("resize", function () {
-        checkScrollNeeded();
-      });
-
-      // Initial button states
-      updateButtonStates();
     });
   }
 
-  // Initialize when DOM is ready
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", initMenuNavigation);
-  } else {
-    initMenuNavigation();
-  }
-})();
-
-document.addEventListener("DOMContentLoaded", function () {
   // ============================================
-  // DOM Portal — Level 2 Submenu
+  // Submenu accordion + DOM Portal (Level 2)
   // ============================================
-  const portal = document.createElement('div');
-  portal.id = 'vn-submenu-portal';
-  portal.className = 'curriculum-menu';
-  document.body.appendChild(portal);
-
-  /**
-   * Di chuyển submenu Level 2 vào portal container trên body.
-   * Dùng position: absolute theo body để tránh bị cắt bởi overflow.
-   */
-  function moveToPortal(parentLi, subMenu) {
-    var placeholder = document.createComment('portal-placeholder');
-    subMenu._placeholder = placeholder;
-    subMenu._topLevelItem = parentLi;
-    parentLi._portaledSubmenu = subMenu;
-    parentLi.insertBefore(placeholder, subMenu);
-
-    var rect = parentLi.getBoundingClientRect();
-    subMenu.style.position = 'absolute';
-    subMenu.style.top = (rect.bottom + window.scrollY) + 'px';
-    subMenu.style.left = (rect.left + window.scrollX) + 'px';
-    subMenu.style.width = rect.width + 'px';
-    subMenu.style.zIndex = '99';
-    subMenu.classList.add('vn-menu-list');
-
-    // Boundary check: tràn phải màn hình
-    if (rect.left + rect.width > window.innerWidth) {
-      subMenu.style.left = (rect.right - rect.width + window.scrollX) + 'px';
+  function initSubmenus() {
+    const menuItems = document.querySelectorAll(".vn-menu-list li");
+    if (!menuItems.length) {
+      return;
     }
 
-    portal.appendChild(subMenu);
-  }
+    const portal = document.createElement("div");
+    portal.id = "vn-submenu-portal";
+    portal.className = "curriculum-menu";
+    document.body.appendChild(portal);
 
-  /**
-   * Trả submenu từ portal về vị trí gốc trong DOM.
-   * Xóa sạch inline styles và references.
-   */
-  function returnFromPortal(subMenu) {
-    if (!subMenu || !subMenu._placeholder) return;
-    var placeholder = subMenu._placeholder;
-    var parentNode = placeholder.parentNode;
-    if (!parentNode) return;
-
-    parentNode.insertBefore(subMenu, placeholder);
-    parentNode.removeChild(placeholder);
-
-    delete subMenu._placeholder;
-    delete subMenu._topLevelItem;
-    if (parentNode._portaledSubmenu === subMenu) {
-      delete parentNode._portaledSubmenu;
+    /**
+     * Đóng mọi submenu bên trong element và reset icon "+".
+     */
+    function closeSubmenusIn(el) {
+      el.querySelectorAll(".sub-menu").forEach(function (sub) {
+        sub.classList.remove("is-open");
+      });
+      el.querySelectorAll(".toggle-icon").forEach(function (icon) {
+        icon.textContent = "+";
+      });
     }
-    subMenu.classList.remove('vn-menu-list');
-    subMenu.style.cssText = '';
-  }
 
-  /**
-   * Đóng tất cả Level 2 submenus và trả portal về DOM gốc.
-   */
-  function closeAllLevel2Menus() {
-    var portalSubs = portal.querySelectorAll('.sub-menu');
-    portalSubs.forEach(function(sub) {
-      sub.classList.remove('is-open');
-      sub.querySelectorAll('.sub-menu.is-open').forEach(function(s) {
-        s.classList.remove('is-open');
-      });
-      sub.querySelectorAll('.toggle-icon').forEach(function(i) {
-        i.textContent = '+';
-      });
-      returnFromPortal(sub);
-    });
-    // Reset active states
-    document.querySelectorAll('.curriculum-menu .vn-menu-list>li.active').forEach(function(el) {
-      el.classList.remove('active');
-    });
-  }
+    /**
+     * Di chuyển submenu Level 2 vào portal container trên body.
+     * Dùng position: absolute theo body để tránh bị cắt bởi overflow.
+     *
+     * Lưu ý: page-loader.js dựa vào subMenu._topLevelItem để nhận diện link
+     * trong portal thuộc ajax menu nào.
+     */
+    function moveToPortal(parentLi, subMenu) {
+      const placeholder = document.createComment("portal-placeholder");
+      subMenu._placeholder = placeholder;
+      subMenu._topLevelItem = parentLi;
+      parentLi._portaledSubmenu = subMenu;
+      parentLi.insertBefore(placeholder, subMenu);
 
-  // ============================================
-  // Xử lý Accordion bằng CLICK (Thay cho Hover)
-  // ============================================
-  const menuItems = document.querySelectorAll(
-    ".vn-menu-list li",
-  );
+      const rect = parentLi.getBoundingClientRect();
+      // Boundary check: không tràn phải màn hình.
+      const maxLeft = document.documentElement.clientWidth - rect.width;
+      const left = Math.max(0, Math.min(rect.left, maxLeft));
 
-  menuItems.forEach((item) => {
-    // Gán sự kiện Click cho thẻ li
-    item.addEventListener("click", function (e) {
-      // 1. Ngăn sự kiện nổi bọt
-      e.stopPropagation();
-      //e.preventDefault(); // Dòng này quan trọng: Chặn thẻ A chuyển trang lần đầu để mở menu
+      subMenu.style.position = "absolute";
+      subMenu.style.top = rect.bottom + window.scrollY + "px";
+      subMenu.style.left = left + window.scrollX + "px";
+      subMenu.style.width = rect.width + "px";
+      subMenu.style.zIndex = "99";
+      subMenu.classList.add("vn-menu-list");
 
-      // 2. Tìm menu con trực tiếp (R1: fallback khi submenu đang ở portal)
-      const subMenu = this.querySelector(":scope > .sub-menu") || this._portaledSubmenu || null;
-      const icon = this.querySelector(":scope > .toggle-icon");
+      portal.appendChild(subMenu);
+    }
 
-      // 3. Tìm menu cha cấp cao nhất (R2: fallback khi click item trong portal)
-      //    Dùng .vn-menu-viewport prefix để chỉ match top-level items gốc, không match
-      //    items bên trong portal (portal'd submenu cũng có class .vn-menu-list)
-      const topLevelItem = this.closest(".vn-menu-viewport .vn-menu-list > li")
-        || (this.closest(".sub-menu") && this.closest(".sub-menu")._topLevelItem)
-        || null;
-      if (!topLevelItem) return; // Safety guard — portal edge case
-      const menuList = topLevelItem.parentElement;
-      
-      // 4. Kiểm tra xem item hiện tại đã active chưa
-      const isCurrentlyActive = topLevelItem.classList.contains("active");
-      const isSubMenuOpen = subMenu && subMenu.classList.contains("is-open");
-
-      // 5. ĐÓNG TẤT CẢ menu khác cùng cấp (top level siblings)
-      const allTopLevelItems = menuList.querySelectorAll(":scope > li");
-      allTopLevelItems.forEach((sibling) => {
-        if (sibling !== topLevelItem) {
-          // Trả portal submenu về trước khi đóng (R3)
-          if (sibling._portaledSubmenu) returnFromPortal(sibling._portaledSubmenu);
-          // Remove active class
-          sibling.classList.remove("active");
-          
-          // Đóng tất cả submenu của sibling và submenu con bên trong
-          const allSubMenus = sibling.querySelectorAll(".sub-menu");
-          allSubMenus.forEach((sub) => {
-            sub.classList.remove("is-open");
-          });
-          
-          // Reset icons
-          const allIcons = sibling.querySelectorAll(".toggle-icon");
-          allIcons.forEach((ico) => {
-            ico.textContent = "+";
-          });
-        }
-      });
-
-      // 6. Xử lý toggle cho menu hiện tại
-      if (isCurrentlyActive && topLevelItem === this) {
-        // Trả portal submenu về trước khi đóng
-        if (topLevelItem._portaledSubmenu) returnFromPortal(topLevelItem._portaledSubmenu);
-        // Nếu click vào menu top-level đang active -> Đóng và remove active
-        topLevelItem.classList.remove("active");
-        
-        // Đóng tất cả submenu bên trong
-        const allSubMenus = topLevelItem.querySelectorAll(".sub-menu");
-        allSubMenus.forEach((sub) => {
-          sub.classList.remove("is-open");
-        });
-        
-        // Reset icons
-        const allIcons = topLevelItem.querySelectorAll(".toggle-icon");
-        allIcons.forEach((ico) => {
-          ico.textContent = "+";
-        });
-        
-        // Ngăn chuyển trang
-        // e.preventDefault();
+    /**
+     * Trả submenu từ portal về vị trí gốc trong DOM.
+     * Xóa sạch inline styles và references.
+     */
+    function returnFromPortal(subMenu) {
+      const placeholder = subMenu && subMenu._placeholder;
+      const parentNode = placeholder && placeholder.parentNode;
+      if (!parentNode) {
         return;
       }
 
-      // 7. Thêm active class vào menu top level
-      topLevelItem.classList.add("active");
+      parentNode.insertBefore(subMenu, placeholder);
+      parentNode.removeChild(placeholder);
 
-      // 8. Xử lý submenu nếu có
-      if (subMenu) {
-        // Ngăn chuyển trang khi click vào item có submenu
-        // e.preventDefault();
-        
-        // Đóng các submenu cùng cấp (không phải top level)
-        const siblings = this.parentElement.querySelectorAll(
-          ":scope > li.menu-item-has-children"
-        );
-        siblings.forEach((sibling) => {
-          if (sibling !== this) {
-            // Đóng submenu trực tiếp của sibling
-            const siblingSub = sibling.querySelector(":scope > .sub-menu");
-            const siblingIcon = sibling.querySelector(":scope > .toggle-icon");
-            if (siblingSub) siblingSub.classList.remove("is-open");
-            if (siblingIcon) siblingIcon.textContent = "+";
-            
-            // Đóng TẤT CẢ submenu lồng nhau bên trong sibling
-            const allNestedSubMenus = sibling.querySelectorAll(".sub-menu");
-            allNestedSubMenus.forEach((nestedSub) => {
-              nestedSub.classList.remove("is-open");
-            });
-            
-            // Reset tất cả icons bên trong sibling
-            const allNestedIcons = sibling.querySelectorAll(".toggle-icon");
-            allNestedIcons.forEach((nestedIcon) => {
-              nestedIcon.textContent = "+";
-            });
-          }
-        });
-
-        // Toggle submenu hiện tại
-        if (isSubMenuOpen) {
-          // Trả portal trước khi đóng
-          if (subMenu._placeholder) returnFromPortal(subMenu);
-          // Đóng submenu và tất cả submenu con bên trong
-          subMenu.classList.remove("is-open");
-          if (icon) icon.textContent = "+";
-          
-          // Đóng tất cả submenu lồng nhau bên trong
-          const allNestedSubMenus = subMenu.querySelectorAll(".sub-menu");
-          allNestedSubMenus.forEach((nestedSub) => {
-            nestedSub.classList.remove("is-open");
-          });
-          
-          // Reset tất cả icons bên trong
-          const allNestedIcons = subMenu.querySelectorAll(".toggle-icon");
-          allNestedIcons.forEach((nestedIcon) => {
-            nestedIcon.textContent = "+";
-          });
-        } else {
-          // Mở submenu
-          subMenu.classList.add("is-open");
-          // Portal CHỈ cho Level 2 (con trực tiếp của top-level li trong viewport gốc)
-          // Kiểm tra parentElement + phải nằm trong .vn-menu-viewport (không phải portal)
-          if (subMenu.parentElement === topLevelItem && topLevelItem.closest('.vn-menu-viewport')) {
-            moveToPortal(topLevelItem, subMenu);
-          }
-          if (icon) icon.textContent = "-";
-        }
-      } else {
-        // Nếu là menu item không có submenu
-        // Kiểm tra xem có phải là link thực không
-        const link = this.querySelector(":scope > a");
-        if (link && link.getAttribute("href") && link.getAttribute("href") !== "#") {
-          // Cho phép chuyển trang
-          return;
-        } else {
-          // Ngăn chuyển trang nếu là link giả (#)
-          e.preventDefault();
-        }
+      delete subMenu._placeholder;
+      delete subMenu._topLevelItem;
+      if (parentNode._portaledSubmenu === subMenu) {
+        delete parentNode._portaledSubmenu;
       }
-    });
-  });
+      subMenu.classList.remove("vn-menu-list");
+      subMenu.style.cssText = "";
+    }
 
-  // Click ra ngoài phạm vi <li> thì đóng tất cả menu và remove active class
-  document.addEventListener("click", function (e) {
-    // Kiểm tra xem click có nằm trong bất kỳ <li> nào của menu không (R5: bao gồm portal)
-    const clickedMenuItem = e.target.closest(".vn-menu-list li")
-      || e.target.closest("#vn-submenu-portal li");
-    
-    if (!clickedMenuItem) {
-      // Trả tất cả portal submenu về DOM gốc trước
-      closeAllLevel2Menus();
-      // Click ra ngoài tất cả <li> (có thể là khoảng trắng trong <ul> hoặc bên ngoài menu)
-      // Đóng tất cả submenu
-      document.querySelectorAll(".sub-menu.is-open").forEach((el) => {
-        el.classList.remove("is-open");
+    /**
+     * Đóng tất cả Level 2 submenus và trả portal về DOM gốc.
+     */
+    function closeAllLevel2Menus() {
+      portal.querySelectorAll(":scope > .sub-menu").forEach(function (sub) {
+        closeSubmenusIn(sub);
+        sub.classList.remove("is-open");
+        returnFromPortal(sub);
       });
-      document.querySelectorAll(".toggle-icon").forEach((el) => {
-        el.textContent = "+";
-      });
-      
-      // Remove tất cả active class
-      document.querySelectorAll(".vn-menu-list > li.active").forEach((el) => {
+      document.querySelectorAll(".curriculum-menu .vn-menu-list > li.active").forEach(function (el) {
         el.classList.remove("active");
       });
     }
-  });
 
-  // ============================================
-  // Environment Listeners — đóng portal khi môi trường thay đổi
-  // ============================================
-  window.addEventListener('resize', closeAllLevel2Menus);
-  document.querySelectorAll('.vn-menu-viewport').forEach(function(vp) {
-    vp.addEventListener('scroll', closeAllLevel2Menus);
+    /**
+     * Đóng một top-level item (trả portal, bỏ active, đóng submenu con).
+     */
+    function closeTopLevelItem(item) {
+      if (item._portaledSubmenu) {
+        returnFromPortal(item._portaledSubmenu);
+      }
+      item.classList.remove("active");
+      closeSubmenusIn(item);
+    }
+
+    function handleItemClick(e) {
+      // Ngăn click nổi bọt lên li cha / document.
+      e.stopPropagation();
+
+      // Submenu trực tiếp (fallback khi submenu đang ở portal).
+      const subMenu = this.querySelector(":scope > .sub-menu") || this._portaledSubmenu || null;
+      const icon = this.querySelector(":scope > .toggle-icon");
+
+      // Top-level item: .vn-menu-viewport prefix để chỉ match items gốc, không
+      // match items trong portal (portal'd submenu cũng có class .vn-menu-list).
+      const parentSub = this.closest(".sub-menu");
+      const topLevelItem =
+        this.closest(".vn-menu-viewport .vn-menu-list > li") ||
+        (parentSub && parentSub._topLevelItem) ||
+        null;
+      if (!topLevelItem) {
+        return;
+      }
+
+      const isCurrentlyActive = topLevelItem.classList.contains("active");
+      const isSubMenuOpen = subMenu && subMenu.classList.contains("is-open");
+
+      // Đóng tất cả top-level siblings khác.
+      topLevelItem.parentElement.querySelectorAll(":scope > li").forEach(function (sibling) {
+        if (sibling !== topLevelItem) {
+          closeTopLevelItem(sibling);
+        }
+      });
+
+      // Click lại top-level item đang active -> đóng.
+      if (isCurrentlyActive && topLevelItem === this) {
+        closeTopLevelItem(topLevelItem);
+        return;
+      }
+
+      topLevelItem.classList.add("active");
+
+      if (!subMenu) {
+        // Link giả (#) -> không chuyển trang.
+        const link = this.querySelector(":scope > a");
+        const href = link && link.getAttribute("href");
+        if (!href || href === "#") {
+          e.preventDefault();
+        }
+        return;
+      }
+
+      // Đóng các submenu cùng cấp.
+      const self = this;
+      this.parentElement.querySelectorAll(":scope > li.menu-item-has-children").forEach(function (sibling) {
+        if (sibling !== self) {
+          closeSubmenusIn(sibling);
+        }
+      });
+
+      if (isSubMenuOpen) {
+        if (subMenu._placeholder) {
+          returnFromPortal(subMenu);
+        }
+        subMenu.classList.remove("is-open");
+        closeSubmenusIn(subMenu);
+        if (icon) {
+          icon.textContent = "+";
+        }
+        return;
+      }
+
+      subMenu.classList.add("is-open");
+      // Portal CHỈ cho Level 2 (con trực tiếp của top-level li trong viewport gốc).
+      if (subMenu.parentElement === topLevelItem && topLevelItem.closest(".vn-menu-viewport")) {
+        moveToPortal(topLevelItem, subMenu);
+      }
+      if (icon) {
+        icon.textContent = "-";
+      }
+    }
+
+    menuItems.forEach(function (item) {
+      item.addEventListener("click", handleItemClick);
+    });
+
+    // Click ra ngoài menu (kể cả portal) -> đóng tất cả.
+    document.addEventListener("click", function (e) {
+      if (e.target.closest(".vn-menu-list li, #vn-submenu-portal li")) {
+        return;
+      }
+
+      closeAllLevel2Menus();
+      document.querySelectorAll(".sub-menu.is-open").forEach(function (el) {
+        el.classList.remove("is-open");
+      });
+      document.querySelectorAll(".toggle-icon").forEach(function (el) {
+        el.textContent = "+";
+      });
+      document.querySelectorAll(".vn-menu-list > li.active").forEach(function (el) {
+        el.classList.remove("active");
+      });
+    });
+
+    // Đóng portal khi môi trường thay đổi.
+    window.addEventListener("resize", closeAllLevel2Menus, { passive: true });
+    document.querySelectorAll(".vn-menu-viewport").forEach(function (vp) {
+      vp.addEventListener("scroll", closeAllLevel2Menus, { passive: true });
+    });
+  }
+
+  onReady(function () {
+    initMenuNavigation();
+    initSubmenus();
   });
-});
+})();

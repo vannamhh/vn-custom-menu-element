@@ -17,22 +17,32 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Class VN_Menu_Ajax_Handler
  *
  * Handles AJAX requests for page content loading.
+ *
+ * Ghi chú: admin-ajax.php đã tự gửi header nosniff + no-cache nên không cần
+ * set lại ở đây.
  */
 class VN_Menu_Ajax_Handler {
+
+	/**
+	 * Nonce action dùng chung cho JS và PHP.
+	 */
+	const NONCE_ACTION = 'vn_menu_page_loader_nonce';
+
+	/**
+	 * Định dạng path hợp lệ: các slug ASCII (a-z, 0-9, -) phân tách bằng "/".
+	 * Giữ đồng bộ với PATH_PATTERN trong assets/js/page-loader.js.
+	 */
+	const PATH_PATTERN = '#^[a-z0-9\-]+(?:/[a-z0-9\-]+)*$#i';
+
+	/**
+	 * Độ dài tối đa của path.
+	 */
+	const MAX_PATH_LENGTH = 255;
 
 	/**
 	 * Constructor.
 	 */
 	public function __construct() {
-		$this->init_hooks();
-	}
-
-	/**
-	 * Initialize hooks.
-	 *
-	 * @return void
-	 */
-	private function init_hooks(): void {
 		add_action( 'wp_ajax_vn_menu_load_page_content', array( $this, 'load_page_content' ) );
 		add_action( 'wp_ajax_nopriv_vn_menu_load_page_content', array( $this, 'load_page_content' ) );
 
@@ -51,14 +61,7 @@ class VN_Menu_Ajax_Handler {
 	 * @return void
 	 */
 	public function get_nonce(): void {
-		header( 'X-Content-Type-Options: nosniff' );
-		nocache_headers();
-
-		wp_send_json_success(
-			array(
-				'nonce' => wp_create_nonce( 'vn_menu_page_loader_nonce' ),
-			)
-		);
+		wp_send_json_success( array( 'nonce' => wp_create_nonce( self::NONCE_ACTION ) ) );
 	}
 
 	/**
@@ -67,171 +70,187 @@ class VN_Menu_Ajax_Handler {
 	 * @return void
 	 */
 	public function load_page_content(): void {
-		// Set security headers to help bypass ModSecurity false positives.
-		header( 'X-Content-Type-Options: nosniff' );
-		header( 'X-Frame-Options: SAMEORIGIN' );
-
-		// Đảm bảo phản hồi AJAX không bị SiteGround cache (tránh nonce/nội dung cũ).
-		nocache_headers();
-
-		// Verify nonce.
-		if ( ! isset( $_POST['nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'vn_menu_page_loader_nonce' ) ) {
-			wp_send_json_error(
-				array(
-					'message' => __( 'Yêu cầu không hợp lệ.', 'vn-custom-menu-element' ),
-					'code'    => 'invalid_nonce',
-				),
-				403
-			);
+		if ( ! check_ajax_referer( self::NONCE_ACTION, 'nonce', false ) ) {
+			$this->send_error( 'invalid_nonce', __( 'Yêu cầu không hợp lệ.', 'vn-custom-menu-element' ), 403 );
 		}
 
-		// Validate and sanitize page path.
-		if ( empty( $_POST['page_path'] ) ) {
-			wp_send_json_error(
-				array(
-					'message' => __( 'Đường dẫn trang không hợp lệ.', 'vn-custom-menu-element' ),
-					'code'    => 'empty_path',
-				),
-				400
-			);
+		$page_path = $this->get_requested_path();
+
+		if ( null === $page_path ) {
+			$this->send_error( 'invalid_path', __( 'Đường dẫn trang không hợp lệ.', 'vn-custom-menu-element' ), 400 );
 		}
 
-		// Decode base64 encoded page_path (để bypass ModSecurity rules trên SiteGround).
-		$encoded_path = sanitize_text_field( wp_unslash( $_POST['page_path'] ) );
-		$page_path    = base64_decode( $encoded_path );
-
-		// Validate decoded path.
-		if ( false === $page_path || empty( $page_path ) ) {
-			// Fallback: nếu không phải base64, sử dụng trực tiếp (backward compatibility).
-			$page_path = $encoded_path;
-		}
-
-		// Sanitize decoded page path.
-		$page_path = sanitize_text_field( $page_path );
-
-		// Validate page path format (only allow alphanumeric, hyphens, slashes, and Vietnamese characters).
-		if ( ! preg_match( '/^[a-z0-9\-]+(\/[a-z0-9\-]+)*$/i', $page_path ) ) {
-			// Log error for debugging.
-			if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
-				error_log( 'VN Menu AJAX: Invalid page path format: ' . $page_path );
-			}
-
-			wp_send_json_error(
-				array(
-					'message' => __( 'Đường dẫn trang không hợp lệ.', 'vn-custom-menu-element' ),
-					'code'    => 'invalid_format',
-					'path'    => $page_path,
-				),
-				400
-			);
-		}
-
-		// Get current page context.
 		$current_page = isset( $_POST['current_page'] ) ? sanitize_text_field( wp_unslash( $_POST['current_page'] ) ) : '';
-
-		// Try to find the page/post by path.
 		$content_data = $this->get_page_content_by_path( $page_path, $current_page );
 
 		if ( ! $content_data ) {
-			// Log error for debugging.
 			if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
+				// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
 				error_log( 'VN Menu AJAX: Content not found for path: ' . $page_path . ' | Current page: ' . $current_page );
 			}
 
-			wp_send_json_error(
-				array(
-					'message'      => __( 'Không tìm thấy nội dung.', 'vn-custom-menu-element' ),
-					'code'         => 'not_found',
-					'path'         => $page_path,
-					'current_page' => $current_page,
-				),
-				404
-			);
+			$this->send_error( 'not_found', __( 'Không tìm thấy nội dung.', 'vn-custom-menu-element' ), 404 );
 		}
 
 		wp_send_json_success( $content_data );
 	}
 
 	/**
-	 * Get page content by path.
+	 * Gửi JSON lỗi và dừng request.
+	 *
+	 * @param string $code    Mã lỗi (JS dựa vào "invalid_nonce" để tự refresh nonce).
+	 * @param string $message Thông báo cho người dùng.
+	 * @param int    $status  HTTP status code.
+	 * @return void
+	 */
+	private function send_error( string $code, string $message, int $status ): void {
+		wp_send_json_error(
+			array(
+				'message' => $message,
+				'code'    => $code,
+			),
+			$status
+		);
+	}
+
+	/**
+	 * Đọc và validate page_path từ request.
+	 *
+	 * Giá trị page_path được JS encode base64 (để tránh ModSecurity trên SiteGround).
+	 * Vẫn chấp nhận path dạng thô để tương thích ngược.
+	 *
+	 * @return string|null Path hợp lệ hoặc null.
+	 */
+	private function get_requested_path(): ?string {
+		// Nonce đã được kiểm tra trong load_page_content().
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$raw = isset( $_POST['page_path'] ) ? sanitize_text_field( wp_unslash( $_POST['page_path'] ) ) : '';
+
+		if ( '' === $raw || strlen( $raw ) > self::MAX_PATH_LENGTH * 2 ) {
+			return null;
+		}
+
+		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- Chỉ decode path, không thực thi.
+		$decoded = base64_decode( $raw, true );
+
+		foreach ( array( $decoded, $raw ) as $candidate ) {
+			if ( is_string( $candidate ) && $this->is_valid_path( $candidate ) ) {
+				return $candidate;
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * Kiểm tra path có đúng định dạng slug không.
+	 *
+	 * @param string $path Path cần kiểm tra.
+	 * @return bool
+	 */
+	private function is_valid_path( string $path ): bool {
+		return strlen( $path ) <= self::MAX_PATH_LENGTH && 1 === preg_match( self::PATH_PATTERN, $path );
+	}
+
+	/**
+	 * Chỉ cho phép trả nội dung mà khách truy cập bình thường được phép xem.
+	 *
+	 * Hàm get_page_by_path() KHÔNG lọc theo post_status nên phải kiểm tra lại để
+	 * tránh lộ trang nháp / riêng tư / đã xóa / có mật khẩu.
+	 *
+	 * @param WP_Post|null $post Post cần kiểm tra.
+	 * @return bool
+	 */
+	private function is_public_post( ?WP_Post $post ): bool {
+		return null !== $post
+			&& 'publish' === $post->post_status
+			&& is_post_type_viewable( $post->post_type )
+			&& ! post_password_required( $post );
+	}
+
+	/**
+	 * Tìm post theo path.
 	 *
 	 * Ưu tiên tìm kiếm theo thứ tự:
 	 * 1. Kết hợp current_page path + page_path (để phân biệt context)
 	 * 2. Tìm theo full page_path
 	 * 3. Chỉ fallback theo slug nếu KHÔNG có current_page
+	 *    (tránh trùng slug: dai-hoc/nghe-thuat vs cao-hoc/nghe-thuat)
+	 *
+	 * @param string $page_path    The page path (e.g., "dai-hoc/nghe-thuat").
+	 * @param string $current_page The current page URL path.
+	 * @return WP_Post|null
+	 */
+	private function find_post( string $page_path, string $current_page ): ?WP_Post {
+		$candidates  = array();
+		$parent_path = trim( (string) wp_parse_url( $current_page, PHP_URL_PATH ), '/' );
+
+		// Bỏ tiền tố thư mục cài đặt (site cài trong thư mục con).
+		$home_path = trim( (string) wp_parse_url( home_url(), PHP_URL_PATH ), '/' );
+		if ( '' !== $home_path && 0 === strpos( $parent_path . '/', $home_path . '/' ) ) {
+			$parent_path = trim( substr( $parent_path, strlen( $home_path ) ), '/' );
+		}
+
+		if ( '' !== $parent_path ) {
+			$candidates[] = $parent_path . '/' . $page_path;
+		}
+		$candidates[] = $page_path;
+
+		foreach ( $candidates as $path ) {
+			$page = get_page_by_path( $path, OBJECT, 'page' );
+			if ( $this->is_public_post( $page ) ) {
+				return $page;
+			}
+		}
+
+		if ( '' !== $current_page ) {
+			return null;
+		}
+
+		$posts = get_posts(
+			array(
+				'name'                => basename( $page_path ),
+				'post_type'           => array( 'page', 'post' ),
+				'post_status'         => 'publish',
+				'posts_per_page'      => 1,
+				'no_found_rows'       => true,
+				'ignore_sticky_posts' => true,
+			)
+		);
+
+		return ( $posts && $this->is_public_post( $posts[0] ) ) ? $posts[0] : null;
+	}
+
+	/**
+	 * Get page content by path.
 	 *
 	 * @param string $page_path    The page path (e.g., "dai-hoc/nghe-thuat").
 	 * @param string $current_page The current page URL path.
 	 * @return array|null Page content data or null if not found.
 	 */
 	private function get_page_content_by_path( string $page_path, string $current_page ): ?array {
-		$page      = null;
-		$post_type = 'page';
+		$page = $this->find_post( $page_path, $current_page );
 
-		// Ưu tiên 1: Nếu có current_page, kết hợp parent path trước.
-		if ( ! empty( $current_page ) ) {
-			$parsed_url  = wp_parse_url( $current_page );
-			$parent_path = isset( $parsed_url['path'] ) ? trim( $parsed_url['path'], '/' ) : '';
-
-			if ( ! empty( $parent_path ) ) {
-				// Kết hợp parent path với page path.
-				$full_path = $parent_path . '/' . $page_path;
-				$page      = get_page_by_path( $full_path, OBJECT, $post_type );
-			}
-		}
-
-		// Ưu tiên 2: Tìm theo full page_path (trường hợp user nhập đầy đủ).
 		if ( ! $page ) {
-			$page = get_page_by_path( $page_path, OBJECT, $post_type );
-		}
-
-		// Ưu tiên 3: CHỈ dùng fallback slug khi KHÔNG có current_page (ngữ cảnh không rõ).
-		// Tránh trường hợp trùng slug: dai-hoc/nghe-thuat vs cao-hoc/nghe-thuat.
-		if ( ! $page && empty( $current_page ) ) {
-			$posts = get_posts(
-				array(
-					'name'           => basename( $page_path ),
-					'post_type'      => array( 'page', 'post' ),
-					'posts_per_page' => 1,
-					'post_status'    => 'publish',
-				)
-			);
-
-			if ( ! empty( $posts ) ) {
-				$page = $posts[0];
-			}
-		}
-
-		// Nếu vẫn không tìm thấy, thử filter cho custom content types.
-		if ( ! $page ) {
+			// Cho phép custom content types.
 			$content_data = apply_filters( 'vn_menu_get_custom_content', null, $page_path, $current_page );
 
-			if ( $content_data ) {
-				return $content_data;
-			}
-
-			return null;
+			return is_array( $content_data ) ? $content_data : null;
 		}
 
-		// Setup post data for proper shortcode/block rendering.
-		setup_postdata( $page );
+		// Setup global $post để shortcode/block (get_the_ID(), ...) render đúng ngữ cảnh.
+		global $post;
+		$post = $page; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		setup_postdata( $post );
 
-		// Get rendered content.
 		$content = apply_filters( 'the_content', $page->post_content );
 
-		// Get featured image.
-		$featured_img = '';
-		if ( has_post_thumbnail( $page->ID ) ) {
-			$featured_img = get_the_post_thumbnail_url( $page->ID, 'full' );
-		}
-
-		// Reset post data.
 		wp_reset_postdata();
 
 		return array(
 			'content'      => $content,
-			'title'        => get_the_title( $page->ID ),
-			'featured_img' => $featured_img,
+			'title'        => get_the_title( $page ),
+			'featured_img' => (string) get_the_post_thumbnail_url( $page, 'full' ),
 			'id'           => $page->ID,
 			'path'         => $page_path,
 		);

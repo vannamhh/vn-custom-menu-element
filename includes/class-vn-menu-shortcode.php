@@ -21,18 +21,41 @@ if ( ! defined( 'ABSPATH' ) ) {
 class VN_Menu_Shortcode {
 
 	/**
+	 * Default shortcode attributes.
+	 */
+	const DEFAULTS = array(
+		'menu'               => '',
+		'class'              => '',
+		'hide_on_mobile'     => 'false',
+		'hide_on_tablet'     => 'false',
+		'hide_on_desktop'    => 'false',
+		'show_nav_buttons'   => 'false',
+		'columns'            => '4',
+		'columns__md'        => '',
+		'columns__sm'        => '',
+		'enable_ajax_loader' => 'false',
+		'content_selector'   => '.curriculum-description .col-inner',
+		'hero_selector'      => '.northern-hero',
+	);
+
+	/**
+	 * Map attribute ẩn/hiện => class responsive của Flatsome.
+	 */
+	const RESPONSIVE_CLASSES = array(
+		'hide_on_mobile'  => 'hide-for-small',
+		'hide_on_tablet'  => 'hide-for-medium',
+		'hide_on_desktop' => 'hide-for-large',
+	);
+
+	/**
+	 * Class đánh dấu menu dùng AJAX page loader.
+	 */
+	const AJAX_CLASS = 'ajax-menu';
+
+	/**
 	 * Constructor.
 	 */
 	public function __construct() {
-		$this->init_hooks();
-	}
-
-	/**
-	 * Initialize hooks.
-	 *
-	 * @return void
-	 */
-	private function init_hooks(): void {
 		add_shortcode( 'vn_custom_menu', array( $this, 'render_menu_shortcode' ) );
 	}
 
@@ -43,158 +66,138 @@ class VN_Menu_Shortcode {
 	 * @return string HTML output.
 	 */
 	public function render_menu_shortcode( $atts ): string {
-		// Ensure $atts is an array.
-		$atts = is_array( $atts ) ? $atts : array();
+		$atts = shortcode_atts( self::DEFAULTS, is_array( $atts ) ? $atts : array(), 'vn_custom_menu' );
+		// Menu không tồn tại -> không render (tránh wp_nav_menu fallback sang menu khác).
+		$menu = wp_get_nav_menu_object( sanitize_text_field( $atts['menu'] ) );
 
-		// Parse shortcode attributes.
-		$atts = shortcode_atts(
-			array(
-				'menu'               => '',
-				'class'              => '',
-				'hide_on_mobile'     => 'false',
-				'hide_on_tablet'     => 'false',
-				'hide_on_desktop'    => 'false',
-				'show_nav_buttons'   => 'false',
-				'columns'            => '4',
-				'columns__md'        => '',
-				'columns__sm'        => '',
-				'enable_ajax_loader' => 'false',
-				'menu_selector'      => '.ajax-menu',
-				'content_selector'   => '.curriculum-description .col-inner',
-				'hero_selector'      => '.northern-hero',
-			),
-			$atts,
-			'vn_custom_menu'
-		);
-
-		// Sanitize inputs.
-		$menu_id_or_slug    = sanitize_text_field( $atts['menu'] );
-		$custom_class       = sanitize_text_field( $atts['class'] );
-		$hide_mobile        = filter_var( $atts['hide_on_mobile'], FILTER_VALIDATE_BOOLEAN );
-		$hide_tablet        = filter_var( $atts['hide_on_tablet'], FILTER_VALIDATE_BOOLEAN );
-		$hide_desktop       = filter_var( $atts['hide_on_desktop'], FILTER_VALIDATE_BOOLEAN );
-		$show_nav_buttons   = filter_var( $atts['show_nav_buttons'], FILTER_VALIDATE_BOOLEAN );
-		$enable_ajax_loader = filter_var( $atts['enable_ajax_loader'], FILTER_VALIDATE_BOOLEAN );
-		$columns            = absint( $atts['columns'] );
-		$columns_md         = ! empty( $atts['columns__md'] ) ? absint( $atts['columns__md'] ) : $columns;
-		$columns_sm         = ! empty( $atts['columns__sm'] ) ? absint( $atts['columns__sm'] ) : $columns_md;
-
-		// Validate menu exists.
-		if ( empty( $menu_id_or_slug ) ) {
+		if ( ! $menu ) {
 			return '';
 		}
 
-		// Build responsive classes.
-		$responsive_classes = $this->build_responsive_classes( $hide_mobile, $hide_tablet, $hide_desktop );
+		$show_nav_buttons = $this->to_bool( $atts['show_nav_buttons'] );
+		$columns          = absint( $atts['columns'] );
+		$columns_md       = absint( $atts['columns__md'] );
+		$columns_md       = $columns_md > 0 ? $columns_md : $columns;
+		$columns_sm       = absint( $atts['columns__sm'] );
+		$columns_sm       = $columns_sm > 0 ? $columns_sm : $columns_md;
+		$use_columns      = $show_nav_buttons && $columns > 0;
 
-		// Build container classes.
-		$container_classes = array( 'vn-custom-menu-wrapper' );
-
-		// Add ajax-menu class if AJAX loader is enabled.
-		if ( $enable_ajax_loader ) {
-			$container_classes[] = 'ajax-menu';
-		}
-
-		// Add custom classes (handle multiple classes separated by space).
-		if ( ! empty( $custom_class ) ) {
-			$custom_class_array = array_filter( array_map( 'sanitize_html_class', explode( ' ', $custom_class ) ) );
-			$container_classes  = array_merge( $container_classes, $custom_class_array );
-		}
-
-		// Add responsive classes.
-		if ( ! empty( $responsive_classes ) ) {
-			$responsive_class_array = explode( ' ', $responsive_classes );
-			$container_classes      = array_merge( $container_classes, $responsive_class_array );
-		}
-
-		// Build nav container class.
-		$nav_class = 'vn-custom-menu';
-		if ( $show_nav_buttons ) {
-			$nav_class .= ' vn-menu-viewport';
-		}
-
-		// Build menu list classes with columns.
 		$menu_list_class = 'vn-menu-list';
-		if ( $show_nav_buttons && $columns > 0 ) {
-			$menu_list_class .= sprintf(
-				' large-columns-%d medium-columns-%d small-columns-%d',
-				$columns,
-				$columns_md,
-				$columns_sm
-			);
+		if ( $use_columns ) {
+			$menu_list_class .= sprintf( ' large-columns-%d medium-columns-%d small-columns-%d', $columns, $columns_md, $columns_sm );
 		}
 
-		// Get menu HTML.
 		$menu_html = wp_nav_menu(
 			array(
-				'menu'            => $menu_id_or_slug,
+				'menu'            => $menu->term_id,
 				'container'       => 'nav',
-				'container_class' => esc_attr( $nav_class ),
-				'menu_class'      => esc_attr( $menu_list_class ),
+				'container_class' => $show_nav_buttons ? 'vn-custom-menu vn-menu-viewport' : 'vn-custom-menu',
+				'menu_class'      => $menu_list_class,
 				'echo'            => false,
 				'fallback_cb'     => false,
 			)
 		);
 
-		// Return empty if menu not found.
 		if ( empty( $menu_html ) ) {
 			return '';
 		}
 
-		// Build navigation buttons.
+		$classes = $this->build_container_classes( $atts );
+		$is_ajax = in_array( self::AJAX_CLASS, $classes, true );
+
+		// Chỉ load JS khi trang thực sự có menu.
+		VN_Menu_Assets::enqueue_scripts( $is_ajax );
+
+		$attributes = array( 'class' => implode( ' ', $classes ) );
+
+		if ( $use_columns ) {
+			$attributes['style'] = sprintf( '--vn-cols-lg:%d;--vn-cols-md:%d;--vn-cols-sm:%d', $columns, $columns_md, $columns_sm );
+		}
+
+		if ( $is_ajax ) {
+			$attributes['data-content-selector'] = sanitize_text_field( $atts['content_selector'] );
+			$attributes['data-hero-selector']    = sanitize_text_field( $atts['hero_selector'] );
+		}
+
 		$prev_button = '';
 		$next_button = '';
 
 		if ( $show_nav_buttons ) {
-			$prev_button = '<button class="vn-arrow vn-prev fb-icon" aria-label="' . esc_attr__( 'Previous', 'vn-custom-menu-element' ) . '"><span class="fb-icon-arrow"></span></button>';
-			$next_button = '<button class="vn-arrow vn-next fb-icon" aria-label="' . esc_attr__( 'Next', 'vn-custom-menu-element' ) . '"><span class="fb-icon-arrow"></span></button>';
+			$prev_button = $this->render_arrow( 'vn-prev', __( 'Previous', 'vn-custom-menu-element' ) );
+			$next_button = $this->render_arrow( 'vn-next', __( 'Next', 'vn-custom-menu-element' ) );
 		}
 
-		// Build data attributes for AJAX loader.
-		$data_attrs = '';
-		if ( $enable_ajax_loader ) {
-			$data_attrs = sprintf(
-				' data-menu-selector="%s" data-content-selector="%s" data-hero-selector="%s"',
-				esc_attr( sanitize_text_field( $atts['menu_selector'] ) ),
-				esc_attr( sanitize_text_field( $atts['content_selector'] ) ),
-				esc_attr( sanitize_text_field( $atts['hero_selector'] ) )
-			);
-		}
-
-		// Build final output.
-		$output = sprintf(
-			'<div class="%s"%s>%s%s%s</div>',
-			esc_attr( implode( ' ', $container_classes ) ),
-			$data_attrs,
+		return sprintf(
+			'<div%s>%s%s%s</div>',
+			$this->render_attributes( $attributes ),
 			$prev_button,
 			$menu_html,
 			$next_button
 		);
-
-		return $output;
 	}
 
 	/**
-	 * Build responsive classes.
+	 * Build wrapper classes.
 	 *
-	 * @param bool $hide_mobile  Hide on mobile.
-	 * @param bool $hide_tablet  Hide on tablet.
-	 * @param bool $hide_desktop Hide on desktop.
-	 * @return string Responsive classes.
+	 * @param array $atts Parsed shortcode attributes.
+	 * @return string[] Sanitized, unique class names.
 	 */
-	private function build_responsive_classes( bool $hide_mobile, bool $hide_tablet, bool $hide_desktop ): string {
-		$classes = array();
+	private function build_container_classes( array $atts ): array {
+		$classes = array( 'vn-custom-menu-wrapper' );
 
-		if ( $hide_mobile ) {
-			$classes[] = 'hide-for-small';
-		}
-		if ( $hide_tablet ) {
-			$classes[] = 'hide-for-medium';
-		}
-		if ( $hide_desktop ) {
-			$classes[] = 'hide-for-large';
+		if ( $this->to_bool( $atts['enable_ajax_loader'] ) ) {
+			$classes[] = self::AJAX_CLASS;
 		}
 
-		return implode( ' ', $classes );
+		// Custom classes (nhiều class cách nhau bởi khoảng trắng).
+		$custom  = preg_split( '/\s+/', (string) $atts['class'], -1, PREG_SPLIT_NO_EMPTY );
+		$classes = array_merge( $classes, array_map( 'sanitize_html_class', $custom ) );
+
+		foreach ( self::RESPONSIVE_CLASSES as $att => $class ) {
+			if ( $this->to_bool( $atts[ $att ] ) ) {
+				$classes[] = $class;
+			}
+		}
+
+		return array_values( array_unique( array_filter( $classes ) ) );
+	}
+
+	/**
+	 * Render navigation arrow button.
+	 *
+	 * @param string $direction Direction class (vn-prev|vn-next).
+	 * @param string $label     Accessible label.
+	 * @return string
+	 */
+	private function render_arrow( string $direction, string $label ): string {
+		return sprintf(
+			'<button type="button" class="vn-arrow %s fb-icon" aria-label="%s"><span class="fb-icon-arrow"></span></button>',
+			esc_attr( $direction ),
+			esc_attr( $label )
+		);
+	}
+
+	/**
+	 * Render HTML attributes (đã escape).
+	 *
+	 * @param array<string,string> $attributes Attribute name => value.
+	 * @return string
+	 */
+	private function render_attributes( array $attributes ): string {
+		$html = '';
+		foreach ( $attributes as $name => $value ) {
+			$html .= sprintf( ' %s="%s"', esc_attr( $name ), esc_attr( $value ) );
+		}
+		return $html;
+	}
+
+	/**
+	 * Convert shortcode value ("true", "1", "yes"...) to bool.
+	 *
+	 * @param mixed $value Raw value.
+	 * @return bool
+	 */
+	private function to_bool( $value ): bool {
+		return filter_var( $value, FILTER_VALIDATE_BOOLEAN );
 	}
 }

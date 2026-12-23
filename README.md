@@ -1,6 +1,6 @@
 # VN Custom Menu Element
 
-**Version:** 2.1.0 | **Author:** VN | **Plugin URI:** https://wpmasterynow.com/
+**Version:** 2.3.0 | **Author:** VN | **Plugin URI:** https://wpmasterynow.com/
 
 Plugin WordPress cho phép chèn menu vào bất kỳ vị trí nào trong nội dung trang thông qua Flatsome UX Builder với tính năng AJAX Page Loader.
 
@@ -16,8 +16,9 @@ Plugin WordPress cho phép chèn menu vào bất kỳ vị trí nào trong nội
 - ✅ **Content Caching**: Lưu cache nội dung đã tải để tăng tốc
 - ✅ **History API**: Hỗ trợ browser back/forward navigation
 - ✅ **Flatsome Integration**: Tự động reinitialize Accordion, Tabs sau AJAX
-- ✅ **[NEW v2.1.0]** Base64 encoding để bypass ModSecurity trên SiteGround
-- ✅ **[NEW v2.1.0]** Enhanced error logging & security headers
+- ✅ Chỉ load JS trên trang có menu
+- ✅ Base64 encoding để bypass ModSecurity trên SiteGround
+- ✅ AJAX chỉ trả nội dung public (không lộ draft/private/password)
 
 ## Cấu trúc Plugin
 
@@ -71,18 +72,18 @@ vn-custom-menu-element/
 ### Với Shortcode
 
 ```php
-[vn_custom_menu menu="main-menu" class="custom-class" ajax="true" content_container=".my-content"]
+[vn_custom_menu menu="main-menu" class="curriculum-menu" enable_ajax_loader="true"]
 ```
 
 **Parameters:**
-- `menu` (required): Tên hoặc slug của menu
-- `class` (optional): CSS class tùy chỉnh
-- `ajax` (optional): true/false - Bật AJAX Page Loader
-- `content_container` (optional): CSS selector cho container nội dung
-- `hero_container` (optional): CSS selector cho hero section
-- `hide_on_mobile` (optional): true/false - Ẩn trên mobile
-- `hide_on_tablet` (optional): true/false - Ẩn trên tablet
-- `hide_on_desktop` (optional): true/false - Ẩn trên desktop
+- `menu` (required): ID, slug hoặc tên menu. Menu không tồn tại → không render gì.
+- `class` (optional): CSS class tùy chỉnh (nhiều class cách nhau bởi khoảng trắng). Thêm class `ajax-menu` tương đương `enable_ajax_loader="true"`.
+- `enable_ajax_loader` (optional): true/false - Bật AJAX Page Loader
+- `content_selector` (optional): CSS selector vùng nội dung (mặc định `.curriculum-description .col-inner`)
+- `hero_selector` (optional): CSS selector hero section (mặc định `.northern-hero`)
+- `show_nav_buttons` (optional): true/false - Hiện nút prev/next, menu cuộn ngang
+- `columns`, `columns__md`, `columns__sm` (optional): Số cột desktop / tablet / mobile khi bật nav buttons
+- `hide_on_mobile`, `hide_on_tablet`, `hide_on_desktop` (optional): true/false
 
 **Ví dụ:**
 
@@ -90,11 +91,11 @@ vn-custom-menu-element/
 // Menu cơ bản
 [vn_custom_menu menu="main-menu"]
 
-// Menu với AJAX Page Loader
-[vn_custom_menu menu="curriculum-menu" ajax="true" class="curriculum-menu"]
+// Menu AJAX dạng slider 2 cột (1 cột trên mobile)
+[vn_custom_menu menu="curriculum-menu" class="curriculum-menu ajax-menu" show_nav_buttons="true" columns="2" columns__sm="1"]
 
 // Menu AJAX với custom containers
-[vn_custom_menu menu="my-menu" ajax="true" content_container=".my-content" hero_container=".my-hero"]
+[vn_custom_menu menu="my-menu" enable_ajax_loader="true" content_selector=".my-content" hero_selector=".my-hero"]
 
 // Menu ẩn trên mobile
 [vn_custom_menu menu="desktop-menu" hide_on_mobile="true"]
@@ -214,7 +215,7 @@ Plugin tự động xử lý ModSecurity rules của SiteGround:
 - Enhanced error logging cho debugging
 - Fallback mechanism khi AJAX bị chặn
 
-**Gặp lỗi 403?** Xem hướng dẫn chi tiết: [TROUBLESHOOTING.md](TROUBLESHOOTING.md)
+**Gặp lỗi 403?** Nonce hết hạn do cache sẽ được tự refresh; nếu vẫn lỗi, kiểm tra ModSecurity/WAF của hosting.
 
 ## Tác giả
 
@@ -224,12 +225,22 @@ Website: [https://wpmasterynow.com/](https://wpmasterynow.com/)
 ## Hỗ trợ
 
 Nếu bạn gặp vấn đề hoặc có câu hỏi:
-1. Kiểm tra [TROUBLESHOOTING.md](TROUBLESHOOTING.md)
-2. Enable WP_DEBUG để xem error logs
-3. Kiểm tra browser console (DevTools F12)
-4. Liên hệ qua website
+1. Enable WP_DEBUG để xem error logs
+2. Kiểm tra browser console (DevTools F12)
+3. Liên hệ qua website
 
 ## Changelog
+
+### 2.3.0 - 2026-09-23
+- **SECURITY:** AJAX endpoint chỉ trả trang/bài đã publish, không có mật khẩu (trước đây `get_page_by_path()` trả cả draft/private/trash)
+- **SECURITY:** Error message render bằng textContent; hash URL được escape khi dùng trong selector
+- **FIXED:** Race condition hiển thị "Đang tải..." đè lên nội dung khi response nhanh
+- **FIXED:** Nội dung đã cache vẫn gửi AJAX + pushState 2 lần
+- **FIXED:** `Flatsome.plugin()` gọi sai (ghi đè `$.fn.accordion`) → dùng `Flatsome.attach()`
+- **FIXED:** Click link submenu trong portal / back về trang gốc làm trống nội dung / không retry được sau lỗi
+- **FIXED:** Menu không tồn tại bị WordPress fallback sang menu khác
+- **PERF:** JS chỉ load khi shortcode render; page-loader chỉ load khi có `ajax-menu`; event delegation thay cho gắn listener từng link + MutationObserver
+- **REFACTOR:** CSS columns dùng CSS variables (giảm ~250 dòng); bỏ code chết (examples.php, getters, flush_rewrite_rules, data-menu-selector, header thừa)
 
 ### 2.1.0 - 2026-01-02
 - **FIXED:** Lỗi 403 Forbidden trên SiteGround hosting

@@ -24,15 +24,6 @@ class VN_Menu_UX_Builder {
 	 * Constructor.
 	 */
 	public function __construct() {
-		$this->init_hooks();
-	}
-
-	/**
-	 * Initialize hooks.
-	 *
-	 * @return void
-	 */
-	private function init_hooks(): void {
 		add_action( 'ux_builder_setup', array( $this, 'register_ux_builder_element' ) );
 	}
 
@@ -42,16 +33,38 @@ class VN_Menu_UX_Builder {
 	 * @return array Menu options for select field.
 	 */
 	private function get_menu_options(): array {
-		$menus   = wp_get_nav_menus();
 		$options = array( '' => __( '-- Chọn menu --', 'vn-custom-menu-element' ) );
 
-		if ( ! empty( $menus ) ) {
-			foreach ( $menus as $menu ) {
-				$options[ $menu->slug ] = esc_html( $menu->name );
-			}
+		foreach ( wp_get_nav_menus() as $menu ) {
+			$options[ $menu->slug ] = esc_html( $menu->name );
 		}
 
 		return $options;
+	}
+
+	/**
+	 * Build a Yes/No radio-buttons option.
+	 *
+	 * @param string $heading     Option heading.
+	 * @param string $description Optional description.
+	 * @return array
+	 */
+	private function yes_no_option( string $heading, string $description = '' ): array {
+		$option = array(
+			'type'    => 'radio-buttons',
+			'heading' => $heading,
+			'default' => 'false',
+			'options' => array(
+				'false' => array( 'title' => __( 'No', 'vn-custom-menu-element' ) ),
+				'true'  => array( 'title' => __( 'Yes', 'vn-custom-menu-element' ) ),
+			),
+		);
+
+		if ( '' !== $description ) {
+			$option['description'] = $description;
+		}
+
+		return $option;
 	}
 
 	/**
@@ -86,15 +99,7 @@ class VN_Menu_UX_Builder {
 						'description' => __( 'Thêm class CSS tùy chỉnh cho menu', 'vn-custom-menu-element' ),
 						'default'     => '',
 					),
-					'show_nav_buttons'   => array(
-						'type'    => 'radio-buttons',
-						'heading' => __( 'Hiện nút điều hướng', 'vn-custom-menu-element' ),
-						'default' => 'false',
-						'options' => array(
-							'false' => array( 'title' => __( 'No', 'vn-custom-menu-element' ) ),
-							'true'  => array( 'title' => __( 'Yes', 'vn-custom-menu-element' ) ),
-						),
-					),
+					'show_nav_buttons'   => $this->yes_no_option( __( 'Hiện nút điều hướng', 'vn-custom-menu-element' ) ),
 					'columns'            => array(
 						'type'       => 'slider',
 						'heading'    => __( 'Số cột hiển thị', 'vn-custom-menu-element' ),
@@ -108,15 +113,9 @@ class VN_Menu_UX_Builder {
 						'type'    => 'group',
 						'heading' => __( 'AJAX Page Loader', 'vn-custom-menu-element' ),
 						'options' => array(
-							'enable_ajax_loader' => array(
-								'type'        => 'radio-buttons',
-								'heading'     => __( 'Bật AJAX Loader', 'vn-custom-menu-element' ),
-								'description' => __( 'Load nội dung trang bằng AJAX khi click menu', 'vn-custom-menu-element' ),
-								'default'     => 'false',
-								'options'     => array(
-									'false' => array( 'title' => __( 'No', 'vn-custom-menu-element' ) ),
-									'true'  => array( 'title' => __( 'Yes', 'vn-custom-menu-element' ) ),
-								),
+							'enable_ajax_loader' => $this->yes_no_option(
+								__( 'Bật AJAX Loader', 'vn-custom-menu-element' ),
+								__( 'Load nội dung trang bằng AJAX khi click menu', 'vn-custom-menu-element' )
 							),
 							'content_selector'   => array(
 								'type'        => 'textfield',
@@ -138,33 +137,9 @@ class VN_Menu_UX_Builder {
 						'type'    => 'group',
 						'heading' => __( 'Tùy chọn Responsive', 'vn-custom-menu-element' ),
 						'options' => array(
-							'hide_on_mobile'  => array(
-								'type'    => 'radio-buttons',
-								'heading' => __( 'Ẩn trên Mobile', 'vn-custom-menu-element' ),
-								'default' => 'false',
-								'options' => array(
-									'false' => array( 'title' => __( 'No', 'vn-custom-menu-element' ) ),
-									'true'  => array( 'title' => __( 'Yes', 'vn-custom-menu-element' ) ),
-								),
-							),
-							'hide_on_tablet'  => array(
-								'type'    => 'radio-buttons',
-								'heading' => __( 'Ẩn trên Tablet', 'vn-custom-menu-element' ),
-								'default' => 'false',
-								'options' => array(
-									'false' => array( 'title' => __( 'No', 'vn-custom-menu-element' ) ),
-									'true'  => array( 'title' => __( 'Yes', 'vn-custom-menu-element' ) ),
-								),
-							),
-							'hide_on_desktop' => array(
-								'type'    => 'radio-buttons',
-								'heading' => __( 'Ẩn trên Desktop', 'vn-custom-menu-element' ),
-								'default' => 'false',
-								'options' => array(
-									'false' => array( 'title' => __( 'No', 'vn-custom-menu-element' ) ),
-									'true'  => array( 'title' => __( 'Yes', 'vn-custom-menu-element' ) ),
-								),
-							),
+							'hide_on_mobile'  => $this->yes_no_option( __( 'Ẩn trên Mobile', 'vn-custom-menu-element' ) ),
+							'hide_on_tablet'  => $this->yes_no_option( __( 'Ẩn trên Tablet', 'vn-custom-menu-element' ) ),
+							'hide_on_desktop' => $this->yes_no_option( __( 'Ẩn trên Desktop', 'vn-custom-menu-element' ) ),
 						),
 					),
 				),
