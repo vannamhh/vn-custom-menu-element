@@ -4,7 +4,7 @@
  * - Accordion submenu bằng click + DOM portal cho submenu cấp 2
  *
  * @package VN_Custom_Menu_Element
- * @author VN
+ * @author Hoang Nam
  * @version 2.3.0
  */
 

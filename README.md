@@ -1,269 +1,129 @@
 # VN Custom Menu Element
 
-**Version:** 2.3.0 | **Author:** VN | **Plugin URI:** https://wpmasterynow.com/
+A WordPress plugin that places any navigation menu inside page content, for sites built with the [Flatsome](https://uxthemes.com/) theme and its UX Builder. It can also load the linked pages into the current page without a full reload.
 
-Plugin WordPress cho phép chèn menu vào bất kỳ vị trí nào trong nội dung trang thông qua Flatsome UX Builder với tính năng AJAX Page Loader.
+## Features
 
-## Tính năng
+- **VN Custom Menu** element in UX Builder, and a `[vn_custom_menu]` shortcode.
+- Works with any menu created under **Appearance > Menus**.
+- Optional previous and next buttons that turn the menu into a horizontal scroller, with separate column counts for desktop, tablet and mobile.
+- Options to hide the menu on mobile, tablet or desktop.
+- Optional AJAX page loader:
+  - Loads the content of a page into a container you choose.
+  - Updates the hero image and title, the document title and the URL. The browser's Back and Forward buttons work.
+  - Keeps loaded content in memory until the visitor leaves the page.
+  - Runs Flatsome's scripts again on the loaded content, so accordions, tabs and sliders work.
+  - Requests a new nonce and retries once when a cached page contains an expired one.
+  - Returns only published pages that are not password protected.
+- Scripts load only on pages that show a menu. The page loader script loads only when an AJAX menu is present.
 
-- ✅ Tạo element cho Flatsome UX Builder
-- ✅ Chọn menu từ danh sách menu đã tạo trong Giao diện > Menus
-- ✅ Thêm CSS class tùy chỉnh
-- ✅ Tùy chọn responsive: Ẩn/hiện trên Mobile, Tablet, Desktop
-- ✅ Hỗ trợ submenu với accordion style
-- ✅ Tự động highlight menu item hiện tại
-- ✅ **AJAX Page Loader**: Tải nội dung động không reload trang
-- ✅ **Content Caching**: Lưu cache nội dung đã tải để tăng tốc
-- ✅ **History API**: Hỗ trợ browser back/forward navigation
-- ✅ **Flatsome Integration**: Tự động reinitialize Accordion, Tabs sau AJAX
-- ✅ Chỉ load JS trên trang có menu
-- ✅ Base64 encoding để bypass ModSecurity trên SiteGround
-- ✅ AJAX chỉ trả nội dung public (không lộ draft/private/password)
+## Requirements
 
-## Cấu trúc Plugin
+- WordPress 5.0 or later
+- PHP 7.4 or later
+- Flatsome, for the UX Builder element. The shortcode is registered with any theme.
+
+## Installation
+
+1. Download this repository and place it in `wp-content/plugins/vn-custom-menu-element`.
+2. Activate **VN Custom Menu Element** from the Plugins screen.
+
+## Usage
+
+### UX Builder
+
+1. Open a page in UX Builder and add the **VN Custom Menu** element from the **Content** category.
+2. Choose a menu and set the options.
+
+The labels in the element panel are in Vietnamese. The plugin has no translation files yet.
+
+### Shortcode
 
 ```
-vn-custom-menu-element/
-├── vn-custom-menu-element.php    # Main plugin file
-├── includes/
-│   ├── class-vn-custom-menu-element.php   # Main class (Singleton)
-│   ├── class-vn-menu-shortcode.php        # Shortcode handler
-│   ├── class-vn-menu-ux-builder.php       # UX Builder integration
-│   ├── class-vn-menu-assets.php           # CSS/JS enqueuing
-│   ├── class-vn-menu-ajax-handler.php     # AJAX endpoint
-│   └── index.php                          # Security file
-├── assets/
-│   ├── css/
-│   │   ├── style.css             # All plugin styles
-│   │   └── index.php
-│   ├── js/
-│   │   ├── menu-navigation.js    # Menu scroll navigation
-│   │   ├── page-loader.js        # AJAX page loader
-│   │   └── index.php
-│   └── index.php
-├── README.md
-└── index.php
-```
-
-## Cài đặt
-
-1. Upload thư mục `vn-custom-menu-element` vào `/wp-content/plugins/`
-2. Kích hoạt plugin trong WordPress Admin > Plugins
-3. Plugin sẽ tự động đăng ký element với UX Builder
-
-## Sử dụng
-
-### Với UX Builder
-
-1. Mở trang/bài viết bằng UX Builder
-2. Tìm element "VN Custom Menu" trong danh sách Content
-3. Kéo thả element vào vị trí mong muốn
-4. Cấu hình:
-   - **Chọn Menu**: Chọn menu từ dropdown
-   - **CSS Class**: Thêm class tùy chỉnh (tùy chọn)
-   - **AJAX Menu**: Bật để sử dụng AJAX Page Loader
-   - **Content Container**: CSS selector để tải nội dung (mặc định: `.curriculum-description`)
-   - **Hero Container**: CSS selector cho hero section (mặc định: `.northern-hero`)
-   - **Tùy chọn Responsive**:
-     - Ẩn trên Mobile
-     - Ẩn trên Tablet
-     - Ẩn trên Desktop
-
-### Với Shortcode
-
-```php
-[vn_custom_menu menu="main-menu" class="curriculum-menu" enable_ajax_loader="true"]
-```
-
-**Parameters:**
-- `menu` (required): ID, slug hoặc tên menu. Menu không tồn tại → không render gì.
-- `class` (optional): CSS class tùy chỉnh (nhiều class cách nhau bởi khoảng trắng). Thêm class `ajax-menu` tương đương `enable_ajax_loader="true"`.
-- `enable_ajax_loader` (optional): true/false - Bật AJAX Page Loader
-- `content_selector` (optional): CSS selector vùng nội dung (mặc định `.curriculum-description .col-inner`)
-- `hero_selector` (optional): CSS selector hero section (mặc định `.northern-hero`)
-- `show_nav_buttons` (optional): true/false - Hiện nút prev/next, menu cuộn ngang
-- `columns`, `columns__md`, `columns__sm` (optional): Số cột desktop / tablet / mobile khi bật nav buttons
-- `hide_on_mobile`, `hide_on_tablet`, `hide_on_desktop` (optional): true/false
-
-**Ví dụ:**
-
-```php
-// Menu cơ bản
 [vn_custom_menu menu="main-menu"]
-
-// Menu AJAX dạng slider 2 cột (1 cột trên mobile)
-[vn_custom_menu menu="curriculum-menu" class="curriculum-menu ajax-menu" show_nav_buttons="true" columns="2" columns__sm="1"]
-
-// Menu AJAX với custom containers
-[vn_custom_menu menu="my-menu" enable_ajax_loader="true" content_selector=".my-content" hero_selector=".my-hero"]
-
-// Menu ẩn trên mobile
-[vn_custom_menu menu="desktop-menu" hide_on_mobile="true"]
 ```
 
-## AJAX Page Loader
+A three-column scroller that shows one column on mobile:
 
-### Cách hoạt động
-
-1. Khi user click vào menu link hoặc link trong nội dung:
-   - Kiểm tra link có phải cùng page với hash không
-   - Nếu đúng, lấy hash path (ví dụ: `#chuong-trinh/toan-hoc`)
-   - Gửi AJAX request để lấy nội dung từ page path
-   - Cập nhật nội dung với hiệu ứng fade
-   - Cập nhật browser URL với History API
-
-2. Cache:
-   - Nội dung được cache trong session
-   - Click lại link đã cache sẽ lấy từ cache ngay lập tức
-
-### Link Format
-
-Menu link cần có format:
 ```
-https://your-site.com/page-slug/#path/to/content
+[vn_custom_menu menu="main-menu" show_nav_buttons="true" columns="3" columns__sm="1"]
 ```
 
-Trong đó:
-- `page-slug` là slug của trang hiện tại
-- `#path/to/content` là đường dẫn đến page cần load nội dung
+| Attribute | Default | Description |
+| --- | --- | --- |
+| `menu` | | Menu ID, slug or name. Required. Nothing is shown if the menu does not exist. |
+| `class` | | Extra CSS classes, separated by spaces. |
+| `show_nav_buttons` | `false` | Show previous and next buttons and scroll the menu horizontally. |
+| `columns` | `4` | Columns on desktop, from 850px. Used when `show_nav_buttons` is on. |
+| `columns__md` | same as `columns` | Columns on tablet, 700px to 849px. |
+| `columns__sm` | same as `columns__md` | Columns on mobile, up to 699px. A value of 2 becomes 1 below 460px. |
+| `hide_on_mobile` | `false` | Hide the menu below 550px. |
+| `hide_on_tablet` | `false` | Hide the menu on tablet. With Flatsome active, this hides it on every screen below 850px. |
+| `hide_on_desktop` | `false` | Hide the menu from 850px. |
+| `enable_ajax_loader` | `false` | Turn on the AJAX page loader. |
+| `content_selector` | see below | CSS selector of the container that receives the loaded content. |
+| `hero_selector` | see below | CSS selector of the hero section to update. |
 
-### CSS Classes
+The previous and next buttons have no icon by default, because the icon font they were designed for is not included. Set your own on `.vn-custom-menu-wrapper .fb-icon-arrow::before`.
 
-- `.ajax-menu` - Đánh dấu menu sử dụng AJAX (tự động thêm khi ajax="true")
-- `.ajax-fade-transition` - Container có hiệu ứng fade
-- `.ajax-fade-out` - Class thêm khi đang fade out
-- `.ajax-fade-in` - Class thêm khi đang fade in
-- `.ajax-hero-fade-out` - Class cho hero fade effect
+### AJAX page loader
 
-## Tùy chỉnh CSS
+1. Place the menu on the page that will display the content, for example `/programs/`.
+2. In the menu, add custom links in the form `#path/to/page`. On `/programs/`, the link `#science` loads the page `/programs/science/`. If that page does not exist, it loads `/science/`.
+3. Turn on the loader and point it to your own containers:
 
-Plugin đã bao gồm CSS đầy đủ cho menu và AJAX animations. Để tùy chỉnh thêm:
-
-```scss
-// Tùy chỉnh menu
-.vn-custom-menu-wrapper {
-    .vn-menu-list {
-        // Custom styles
-    }
-}
-
-// Tùy chỉnh AJAX animations
-.ajax-fade-transition {
-    transition-duration: 0.5s; // Thay đổi thời gian animation
-}
-
-// Tùy chỉnh curriculum menu
-.curriculum-menu {
-    --height-menu: 10rem; // Thay đổi chiều cao menu
-    --brand-primary: #your-color;
-}
+```
+[vn_custom_menu menu="programs" enable_ajax_loader="true" content_selector=".my-content" hero_selector=".my-hero"]
 ```
 
-## CSS Classes có sẵn
+Good to know:
 
-### Menu Classes
-- `.vn-custom-menu-wrapper` - Container chính
-- `.vn-custom-menu` - Nav element
-- `.vn-menu-list` - UL menu list
-- `.sub-menu` - Submenu
-- `.current-menu-item` - Menu item hiện tại
-- `.current-menu-ancestor` - Parent của menu item hiện tại
-- `.menu-item-has-children` - Menu item có submenu
+- Always set `content_selector` and `hero_selector`. The built-in defaults match one specific page layout.
+- The loader updates the first image and the `.title h1` heading inside the hero section.
+- Going back to the page's original content does not restore the hero image and title.
+- Paths can contain only letters, numbers, hyphens and slashes.
+- One AJAX menu per page is supported. If there are more, only the first one is used.
+- Links with a full URL open normally.
+- Links inside an element with the class `curriculum-description` that point to a hash on the current page also use the loader.
+- Submenus open on click only when `show_nav_buttons` is on.
 
-### Curriculum Menu Classes
-- `.curriculum-menu` - Style đặc biệt cho curriculum
-- `.camp-menu` - Variant cho camp menu
+### For developers
 
-### AJAX Classes
-- `.ajax-menu` - Đánh dấu menu AJAX
-- `.ajax-fade-transition` - Container có hiệu ứng fade
-- `.ajax-fade-out` - Fade out animation
-- `.ajax-fade-in` - Fade in animation
-
-### Responsive Classes
-- `.hide-for-small` - Ẩn trên mobile
-- `.hide-for-medium` - Ẩn trên tablet
-- `.hide-for-large` - Ẩn trên desktop
-
-## Responsive Breakpoints
-
-- **Mobile**: < 550px
-- **Tablet**: 550px - 849px
-- **Desktop**: ≥ 850px
-
-## Yêu cầu
-
-- WordPress 5.0 trở lên
-- PHP 7.4 trở lên
-- Flatsome theme (cho UX Builder)
-- jQuery (được WordPress tự động load)
-
-## Security Features
-
-- WordPress nonce verification cho AJAX requests
-- Input sanitization với `sanitize_text_field()`
-- Output escaping với `esc_html()`, `esc_attr()`, `esc_url()`
-- Direct file access prevention
-- **[v2.1.0]** Base64 encoding để bypass ModSecurity rules
-- **[v2.1.0]** Security headers (X-Content-Type-Options, X-Frame-Options)
-
-## 🛡️ Hosting Compatibility
-
-### SiteGround Hosting
-Plugin tự động xử lý ModSecurity rules của SiteGround:
-- Base64 encoding cho page paths trong AJAX requests
-- Enhanced error logging cho debugging
-- Fallback mechanism khi AJAX bị chặn
-
-**Gặp lỗi 403?** Nonce hết hạn do cache sẽ được tự refresh; nếu vẫn lỗi, kiểm tra ModSecurity/WAF của hosting.
-
-## Tác giả
-
-**VN**  
-Website: [https://wpmasterynow.com/](https://wpmasterynow.com/)
-
-## Hỗ trợ
-
-Nếu bạn gặp vấn đề hoặc có câu hỏi:
-1. Enable WP_DEBUG để xem error logs
-2. Kiểm tra browser console (DevTools F12)
-3. Liên hệ qua website
+- `vn_menu_get_custom_content` (PHP filter): return content for a path that does not match a page. It receives `null`, the requested path and the current page path. Return an array with `content`, `title` and `featured_img`.
+- `vnMenu:pageContentLoaded` (jQuery event on `document`): fires after content is loaded and receives the response data.
 
 ## Changelog
 
-### 2.3.0 - 2026-09-23
-- **SECURITY:** AJAX endpoint chỉ trả trang/bài đã publish, không có mật khẩu (trước đây `get_page_by_path()` trả cả draft/private/trash)
-- **SECURITY:** Error message render bằng textContent; hash URL được escape khi dùng trong selector
-- **FIXED:** Race condition hiển thị "Đang tải..." đè lên nội dung khi response nhanh
-- **FIXED:** Nội dung đã cache vẫn gửi AJAX + pushState 2 lần
-- **FIXED:** `Flatsome.plugin()` gọi sai (ghi đè `$.fn.accordion`) → dùng `Flatsome.attach()`
-- **FIXED:** Click link submenu trong portal / back về trang gốc làm trống nội dung / không retry được sau lỗi
-- **FIXED:** Menu không tồn tại bị WordPress fallback sang menu khác
-- **PERF:** JS chỉ load khi shortcode render; page-loader chỉ load khi có `ajax-menu`; event delegation thay cho gắn listener từng link + MutationObserver
-- **REFACTOR:** CSS columns dùng CSS variables (giảm ~250 dòng); bỏ code chết (examples.php, getters, flush_rewrite_rules, data-menu-selector, header thừa)
+### 2.3.0
 
-### 2.1.0 - 2026-01-02
-- **FIXED:** Lỗi 403 Forbidden trên SiteGround hosting
-- Thêm base64 encoding cho page paths để bypass ModSecurity
-- Enhanced error logging với detailed debug info
-- Thêm security headers (X-Content-Type-Options, X-Frame-Options)
-- Better error messages hiển thị cho users
-- Fallback mechanism khi AJAX request bị chặn
-- Tạo comprehensive troubleshooting guide
-- Backward compatibility với non-encoded requests
+- Security: the page loader returns only published content that is not password protected. Updating from an earlier version is recommended.
+- Load scripts only on pages that show a menu.
+- Show nothing when the selected menu does not exist, instead of another menu.
+- Fix the loading message covering content that loaded quickly.
+- Fix duplicate requests and history entries for content that was already loaded.
+- Fix submenu links, returning to the original content with the Back button, and retrying after an error.
 
-### 2.0.0 - 2025-01-xx
-- Tái cấu trúc plugin với OOP pattern
-- Thêm AJAX Page Loader với content caching
-- Thêm History API support (back/forward navigation)
-- Tích hợp Flatsome Accordion/Tabs reinitialize
-- Thêm curriculum-menu styles
-- Thêm fade animations cho AJAX transitions
-- Cải thiện security với nonce verification
-- Modular class structure
+### 2.2.0
 
-### 1.0.0 - 2025-11-04
-- Phiên bản đầu tiên
-- Tích hợp UX Builder element
-- Hỗ trợ responsive
-- Shortcode với đầy đủ tùy chọn
+- Display second-level submenus outside the scrolling area so that they are not cut off.
+- Request a new nonce and retry when a cached page contains an expired one.
+
+### 2.1.0
+
+- Encode the page path in AJAX requests to avoid 403 errors from ModSecurity rules.
+
+### 2.0.0
+
+- Add the AJAX page loader, content caching and browser history support.
+
+### 1.0.0
+
+- Initial release.
+
+## Author
+
+Hoang Nam (https://github.com/vannamhh)
+
+## License
+
+GPL-2.0-or-later. See [LICENSE](LICENSE).

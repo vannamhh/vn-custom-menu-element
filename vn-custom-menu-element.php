@@ -1,11 +1,13 @@
 <?php
 /**
  * Plugin Name: VN Custom Menu Element
- * Plugin URI: https://wpmasterynow.com/
- * Description: Tạo element Flatsome UX Builder cho phép chèn menu vào bất kỳ vị trí nào trong nội dung trang với đầy đủ tùy chọn responsive và AJAX page loader.
+ * Plugin URI: https://github.com/vannamhh/vn-custom-menu-element
+ * Description: Flatsome UX Builder element that places a WordPress menu anywhere in page content, with responsive options and an AJAX page loader.
  * Version: 2.3.0
- * Author: VN
- * Author URI: https://wpmasterynow.com/
+ * Author: Hoang Nam
+ * Author URI: https://github.com/vannamhh
+ * License: GPL-2.0-or-later
+ * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain: vn-custom-menu-element
  * Domain Path: /languages
  * Requires at least: 5.0
@@ -13,8 +15,8 @@
  *
  * @package VN_Custom_Menu_Element
  * @changelog
- * 2.3.0 - Security: AJAX chỉ trả nội dung public (chặn draft/private/password); chỉ load JS khi trang có menu; sửa lỗi JS race condition & Flatsome re-init
- * 2.2.0 - Fix 403 invalid_nonce trên SiteGround: thêm endpoint cấp nonce mới + tự refresh & retry khi nonce hết hạn do cache
+ * 2.3.0 - Security: AJAX only returns public content (no draft/private/password-protected pages); load JS only on pages with a menu; fix JS race condition & Flatsome re-init
+ * 2.2.0 - Fix 403 invalid_nonce on SiteGround: add an endpoint that issues a new nonce, then refresh & retry when a cached nonce has expired
  * 2.1.0 - Added base64 encoding to bypass ModSecurity rules on SiteGround hosting
  */
 

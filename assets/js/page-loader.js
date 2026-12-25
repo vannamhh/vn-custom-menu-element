@@ -2,7 +2,7 @@
  * VN Menu Page Loader - Load page content via AJAX
  *
  * @package VN_Custom_Menu_Element
- * @author VN
+ * @author Hoang Nam
  * @version 2.3.0
  *
  * HƯỚNG DẪN:
